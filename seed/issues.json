@@ -1,0 +1,92 @@
+[
+  {
+    "title": "Sync p95 latency is ~3.2s under load — blocks O2 KR2.1",
+    "labels": ["area:sync", "type:bug", "priority:P1"],
+    "body": "Customer load tests on the staging cluster show p95 end-to-end sync latency around 3.2 s, well above the 800 ms target documented in the PRD.\n\nReproduction:\n1. Run the load harness in `loadtests/sync.py` with 200 concurrent WebSocket clients.\n2. Observe p95 in the `contoso_sync_e2e_ms` histogram.\n\nLikely culprit is the unbounded in-process queue in `api/sync.py` — see TODO comment. Replacing it with the Redis Streams buffer planned in Q2 initiative I1 should fix this."
+  },
+  {
+    "title": "Stock-count drift exceeds 0.4% in nightly reconcile",
+    "labels": ["area:sync", "type:bug", "priority:P1"],
+    "body": "Weekly drift report shows ~0.4% disagreement between Contoso and customer SOR, well above the OKR target of 0.05% (O2 KR2.2). Suspect missing idempotency-key enforcement on `PUT /v1/stock/...` (see `api/stock.py` TODO)."
+  },
+  {
+    "title": "Quickstart is 12 lines, not 5 — onboarding OKR blocker",
+    "labels": ["area:onboarding", "area:docs", "type:tech-debt", "priority:P1"],
+    "body": "OKR O1 KR1.3 commits to a 5-line working quickstart in Python, Node, and Go. The current Python quickstart (`docs/quickstart.md` + `sdk/python/hello.py`) is 12 lines and the Node and Go versions are placeholders. We need real 5-line examples for all three."
+  },
+  {
+    "title": "Node and Go SDKs are still placeholders",
+    "labels": ["area:sdk", "area:onboarding", "type:feature", "priority:P1"],
+    "body": "`sdk/node/hello.js` is one console.log and `sdk/go/` doesn't exist. Both are required for OKR O1 KR1.3."
+  },
+  {
+    "title": "429 responses sometimes missing Retry-After header",
+    "labels": ["area:auth", "area:partners", "type:bug", "priority:P1"],
+    "body": "Partners (Shopify, NetSuite pilots) report that some rate-limited responses omit `Retry-After` and `X-RateLimit-Reset`. PRD F4 says these headers MUST always be present. This is also called out as Q2 initiative I3."
+  },
+  {
+    "title": "WebSocket cold-start ~2.4s",
+    "labels": ["area:sync", "area:performance", "type:bug", "priority:P2"],
+    "body": "PRD target is ≤ 1 s for first connection. Currently ~2.4 s, mostly auth roundtrip. Investigate caching the workspace token introspection."
+  },
+  {
+    "title": "Reconciliation endpoint is O(n²) in SKU count",
+    "labels": ["area:performance", "type:tech-debt", "priority:P2"],
+    "body": "`api/reconcile.py` does a nested scan. For customers with >100k SKUs this is unacceptable. Refactor to a single-pass dict diff."
+  },
+  {
+    "title": "Add structured retry with backoff to all SDKs",
+    "labels": ["area:sdk", "area:reliability", "type:feature", "priority:P2"],
+    "body": "Part of Q2 initiative I1 (sync v2). Each official SDK should retry transient 5xx and rate-limit responses with exponential backoff and jitter."
+  },
+  {
+    "title": "Sandbox workspace not auto-provisioned on signup",
+    "labels": ["area:onboarding", "type:feature", "priority:P1"],
+    "body": "Q2 initiative I2 calls for an auto-provisioned sandbox workspace with seed data so a new user can make their first call without configuring anything. Today users have to manually create a workspace, which adds ~10 minutes."
+  },
+  {
+    "title": "Public post-mortem template + workflow",
+    "labels": ["area:incident", "area:docs", "type:feature", "priority:P2"],
+    "body": "OKR O3 KR3.2 commits to public post-mortems for all Sev-1/2 incidents within 5 business days. Need (a) a published template in the docs repo and (b) automation triggered when an incident is marked resolved."
+  },
+  {
+    "title": "Add `gen_ai.tool.name` to all tool-call traces",
+    "labels": ["area:observability", "type:tech-debt", "priority:P3"],
+    "body": "Internal observability cleanup. Our App Insights traces are missing the `gen_ai.tool.name` custom dimension for some tool calls, making the agent-monitor view incomplete."
+  },
+  {
+    "title": "Request: built-in demand forecasting",
+    "labels": ["area:integrations", "type:feature", "priority:P3", "out-of-scope"],
+    "body": "Customer asked if Contoso could predict next-week stockouts. Demand forecasting is explicitly out of scope for 2026 per the PRD non-goals. Should close with a polite pointer to the partner ecosystem."
+  },
+  {
+    "title": "Typo in stock.py: \"workspce\" in error message",
+    "labels": ["area:docs", "type:docs", "priority:P3", "good-first-issue"],
+    "body": "Small typo in the 404 error message returned by `GET /v1/stock/...`."
+  },
+  {
+    "title": "Shopify partner integration — certification test failures",
+    "labels": ["area:integrations", "area:partners", "type:bug", "priority:P1"],
+    "body": "Pilot Shopify integration is failing the rate-limit certification tests, almost certainly the same root cause as the missing `Retry-After` header issue. Q2 initiative I4 depends on this."
+  },
+  {
+    "title": "NetSuite partner integration — OAuth flow stalls",
+    "labels": ["area:integrations", "area:auth", "type:bug", "priority:P2"],
+    "body": "NetSuite pilot reports that the OAuth refresh leaves connections in a half-open state for ~30s after token rotation. Repro needs their sandbox; tagging needs-repro until we can recreate in-house."
+  },
+  {
+    "title": "MTTD for Sev-1 incidents is ~11 min",
+    "labels": ["area:observability", "area:reliability", "type:tech-debt", "priority:P1"],
+    "body": "OKR O3 KR3.3 targets ≤ 4 min MTTD for Sev-1. We're at ~11 min, driven by missing high-cardinality alerts on the sync error-rate SLI."
+  },
+  {
+    "title": "Increase warehouse cap from 50 to 500",
+    "labels": ["area:sync", "type:feature", "priority:P2"],
+    "body": "PRD F1 commits to raising the per-workspace warehouse cap from 50 to 500 in Q2. Currently hard-coded in `api/stock.py`. Need a migration plan for existing workspaces."
+  },
+  {
+    "title": "Consider rewriting the API in Rust",
+    "labels": ["area:infra", "type:tech-debt", "priority:P3", "nice-to-have"],
+    "body": "Speculative engineering proposal. No clear OKR linkage. Probably belongs on the back burner."
+  }
+]

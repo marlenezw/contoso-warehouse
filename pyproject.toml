@@ -1,0 +1,8 @@
+[project]
+name = "contoso-warehouse-docs"
+version = "0.1.0"
+description = "MkDocs build for the Contoso Warehouse public docs site."
+requires-python = ">=3.11"
+dependencies = [
+    "mkdocs-material>=9.5.0",
+]

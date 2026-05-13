@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# MkDocs
+site/
+_site/
+
+# Env
+.env
+.env.local
+
+# Editors
+.vscode/
+.idea/
+.DS_Store

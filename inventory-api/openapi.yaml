@@ -1,0 +1,31 @@
+openapi: 3.1.0
+info:
+  title: Contoso Inventory API
+  version: 0.1.0
+  description: |
+    Stub OpenAPI document for the sample repo. Real coverage is tracked
+    in the partner-readiness initiative (Q2 roadmap I4).
+paths:
+  /v1/stock/{workspace}/{warehouse}/{sku}:
+    get:
+      summary: Get current stock count
+      responses:
+        "200":
+          description: OK
+    put:
+      summary: Set stock count
+      responses:
+        "200":
+          description: OK
+  /v1/sync/events:
+    post:
+      summary: Push a batch of sync events
+      responses:
+        "200":
+          description: OK
+  /v1/reconcile/{workspace}:
+    post:
+      summary: Run reconciliation against a snapshot
+      responses:
+        "200":
+          description: OK

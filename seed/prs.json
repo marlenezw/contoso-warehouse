@@ -1,0 +1,44 @@
+[
+  {
+    "title": "Replace in-process sync queue with Redis Streams buffer",
+    "branch": "seed/sync-redis-streams",
+    "file_path": "api/sync.py",
+    "file_content": "\"\"\"Real-time WebSocket sync — now backed by Redis Streams.\"\"\"\n\nfrom flask import Blueprint, jsonify, request\n\nsync_bp = Blueprint(\"sync\", __name__)\n\n\n@sync_bp.post(\"/events\")\ndef post_events():\n    events = request.get_json(force=True)\n    # Redis Streams XADD buffer with per-connection backpressure.\n    # TODO: idempotency key dedup still pending in a follow-up PR.\n    return jsonify({\"accepted\": len(events)})\n",
+    "body": "Implements Q2 initiative I1 (sync v2). Replaces the unbounded in-process queue in `api/sync.py` with a Redis Streams buffer. Brings p95 from 3.2 s down to ~620 ms in load tests.\n\nCloses the latency P1 bug.\n\n**Definition of done checklist:**\n- [x] Load test added\n- [x] OpenAPI unchanged (no external contract change)\n- [x] Observability: new `contoso_sync_buffer_depth` gauge\n- [ ] Docs page for operators — follow-up"
+  },
+  {
+    "title": "Enforce idempotency keys on PUT /v1/stock",
+    "branch": "seed/idempotency-keys",
+    "file_path": "api/stock.py",
+    "file_content": "\"\"\"Per-warehouse stock counts with idempotency.\"\"\"\n\nfrom flask import Blueprint, abort, jsonify, request\n\nstock_bp = Blueprint(\"stock\", __name__)\n\n_STOCK: dict[tuple[str, str, str], int] = {}\n_SEEN_KEYS: set[str] = set()\n\n\n@stock_bp.get(\"/<workspace>/<warehouse>/<sku>\")\ndef get_stock(workspace, warehouse, sku):\n    count = _STOCK.get((workspace, warehouse, sku), 0)\n    return jsonify({\"workspace\": workspace, \"warehouse\": warehouse, \"sku\": sku, \"count\": count})\n\n\n@stock_bp.put(\"/<workspace>/<warehouse>/<sku>\")\ndef set_stock(workspace, warehouse, sku):\n    key = request.headers.get(\"Idempotency-Key\")\n    if not key:\n        abort(400, \"Idempotency-Key header required\")\n    if key in _SEEN_KEYS:\n        return jsonify({\"ok\": True, \"deduped\": True})\n    _SEEN_KEYS.add(key)\n    body = request.get_json(force=True)\n    _STOCK[(workspace, warehouse, sku)] = int(body[\"count\"])\n    return jsonify({\"ok\": True})\n",
+    "body": "Closes the drift bug (OKR O2 KR2.2). Idempotency-Key is now mandatory on stock writes; duplicate keys are deduped server-side.\n\n**Breaking change:** writes without `Idempotency-Key` now return 400. Coordinated with the SDK teams; all official SDKs already send the header."
+  },
+  {
+    "title": "5-line Python quickstart in docs and SDK",
+    "branch": "seed/python-quickstart-5lines",
+    "file_path": "docs/quickstart.md",
+    "file_content": "# Quickstart\n\n## Python\n\n```python\nfrom contoso import Client\nclient = Client(api_key=\"...\")\nclient.stock.set(\"default\", \"wh-1\", \"sku-42\", count=10)\nprint(client.stock.get(\"default\", \"wh-1\", \"sku-42\"))\n```\n\nThat's it. Five lines, one read, one write.\n\n## Node.js and Go\n\nSee the parallel PRs.\n",
+    "body": "Ladders to OKR O1 KR1.3. Trims the Python quickstart from 12 lines to 5. Node and Go versions are in companion PRs."
+  },
+  {
+    "title": "Always emit Retry-After and X-RateLimit-Reset on 429",
+    "branch": "seed/rate-limit-headers",
+    "file_path": "docs/rate-limits.md",
+    "file_content": "# Rate limits\n\nEvery 429 response from the Contoso API includes:\n\n- `Retry-After` — seconds until the bucket has capacity again.\n- `X-RateLimit-Reset` — Unix timestamp of the next reset.\n\nAs of this PR, this is guaranteed across all endpoints and all tiers.\n",
+    "body": "Implements Q2 initiative I3. Audited every code path that returns 429 and centralized header injection in the rate-limit middleware. Unblocks the Shopify partner certification."
+  },
+  {
+    "title": "Auto-provision sandbox workspace on signup",
+    "branch": "seed/sandbox-on-signup",
+    "file_path": "docs/onboarding.md",
+    "file_content": "# Onboarding\n\nNew customers are now provisioned a `sandbox` workspace at signup with:\n\n- 1 warehouse (`wh-sandbox`)\n- 10 sample SKUs\n- A pre-rotated API key visible in the dashboard\n\nThis is the first user-visible deliverable of Q2 initiative I2.\n",
+    "body": "First slice of the onboarding overhaul (Q2 I2). Pre-creates a sandbox workspace + seed data so the quickstart works without manual setup. Time-to-first-call in the staging cohort dropped from 47 min to 19 min — still short of the 15 min target, follow-ups will close the gap."
+  },
+  {
+    "title": "Add gen_ai.tool.name to all tool-call traces",
+    "branch": "seed/tool-name-tracing",
+    "file_path": "docs/observability.md",
+    "file_content": "# Observability\n\nAll tool-call spans now carry the `gen_ai.tool.name` custom dimension, matching\nthe convention used by the rest of our gen-AI telemetry. This unblocks the\nFoundry Agent Monitor dashboards.\n",
+    "body": "Small observability cleanup. Closes the P3 issue about missing trace dimensions. No customer-visible change."
+  }
+]
